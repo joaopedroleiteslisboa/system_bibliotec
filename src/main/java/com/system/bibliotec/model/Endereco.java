@@ -1,10 +1,11 @@
 package com.system.bibliotec.model;
 
+import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.*;
 
-import javax.persistence.*;
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Size;
+
 
 @Getter
 @Setter
@@ -12,7 +13,7 @@ import javax.validation.constraints.Size;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "enderecos")
+@Table(name = "tb_enderecos")
 public class Endereco extends AbstractAuditingEntity {
 
     @Column(name = "cep")

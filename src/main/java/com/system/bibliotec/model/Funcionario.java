@@ -1,12 +1,6 @@
 package com.system.bibliotec.model;
 
-import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.persistence.FetchType;
-import javax.persistence.JoinColumn;
-import javax.persistence.OneToOne;
-import javax.persistence.Table;
-
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -15,7 +9,7 @@ import lombok.ToString;
 @Setter
 @ToString
 @Entity
-@Table(name = "funcionarios")
+@Table(name = "tb_funcionarios")
 public class Funcionario extends AbstractAuditingEntity {
 
 

@@ -3,13 +3,12 @@ package com.system.bibliotec.model;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.system.bibliotec.model.enums.Idioma;
-import com.system.bibliotec.model.enums.StatusLivro;
+import jakarta.persistence.*;
+import jakarta.validation.constraints.*;
 import lombok.*;
 import org.hibernate.validator.constraints.Range;
 import org.springframework.format.annotation.DateTimeFormat;
 
-import javax.persistence.*;
-import javax.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -21,7 +20,7 @@ import java.util.Set;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "livros")
+@Table(name = "tb_livros")
 public class Livro extends AbstractAuditingEntity {
 
 
@@ -43,7 +42,7 @@ public class Livro extends AbstractAuditingEntity {
 
 
     @ManyToMany(fetch = FetchType.EAGER)
-    @JoinTable(name = "livro_has_autores", joinColumns = {@JoinColumn(name = "id_livro")}, inverseJoinColumns = {
+    @JoinTable(name = "tb_livro_has_autores", joinColumns = {@JoinColumn(name = "id_livro")}, inverseJoinColumns = {
             @JoinColumn(name = "id_autor")})
     private Set<Autor> autores = new HashSet<Autor>();
 
@@ -62,7 +61,7 @@ public class Livro extends AbstractAuditingEntity {
 
 
     @ManyToMany(fetch = FetchType.EAGER)
-    @JoinTable(name = "livro_has_categorias", joinColumns = {@JoinColumn(name = "id_livro")}, inverseJoinColumns = {
+    @JoinTable(name = "tb_livro_has_categorias", joinColumns = {@JoinColumn(name = "id_livro")}, inverseJoinColumns = {
             @JoinColumn(name = "id_categoria")})
     private Set<Categoria> categorias = new HashSet<Categoria>();
 

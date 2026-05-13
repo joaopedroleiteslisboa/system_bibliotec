@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS livros(
         codBarras VARCHAR(20) NOT NULL,
         imagenUrl varchar(2048),
         nome VARCHAR(200) NOT NULL UNIQUE,
-        edicao VARCHAR(9),        
+        edicao VARCHAR(9),
         idioma VARCHAR(12) NOT NULL,
         descricao MEDIUMTEXT,
         isbn13 varchar(30) NOT NULL,
@@ -16,8 +16,7 @@ CREATE TABLE IF NOT EXISTS livros(
         dataPublicacao DATE NOT NULL,
         valorUnitario DECIMAL NOT NULL,
         idEditora BIGINT,
-        quantidade int,
-  
+
         FOREIGN KEY (idEditora) REFERENCES editoras(id)
 
 

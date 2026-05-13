@@ -9,11 +9,12 @@ import org.springframework.format.annotation.DateTimeFormat;
 import javax.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 import javax.annotation.Generated;
 
 @Getter
 @Setter
-@ToString
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
@@ -67,9 +68,8 @@ public class Reservas extends AbstractAuditingEntity {
     @JoinColumn(name = "idUsuario")
     private Usuario usuario;
 
-    @OneToOne
-    @JoinColumn(name = "idLivro")
-    private Livro livro;
+    @OneToMany(mappedBy = "reserva", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    private List<ItemPedido> itens = new ArrayList<>();
 
     @Generated("SparkTools")
     private Reservas(Builder builder) {
@@ -79,7 +79,11 @@ public class Reservas extends AbstractAuditingEntity {
         this.dataReserva = builder.dataReserva;
         this.dataPrevisaoTermino = builder.dataLimite;
         this.usuario = builder.usuario;
-        this.livro = builder.livro;
+    }
+
+    public void adicionarItem(ItemPedido item) {
+        item.setReserva(this);
+        this.itens.add(item);
     }
 
 
@@ -104,7 +108,6 @@ public class Reservas extends AbstractAuditingEntity {
         private LocalDate dataReserva;
         private LocalDate dataLimite;
         private Usuario usuario;
-        private Livro livro;
 
         private Builder() {
         }
@@ -139,11 +142,6 @@ public class Reservas extends AbstractAuditingEntity {
             return this;
         }
 
-        public Builder withLivro(Livro livro) {
-            this.livro = livro;
-            return this;
-        }
-
         public Reservas build() {
             return new Reservas(this);
         }
@@ -151,8 +149,11 @@ public class Reservas extends AbstractAuditingEntity {
 
     @Override
     public String toString() {
-        return "Reserva [status=" + status + ", horaReserva=" + horaReserva + ", dataReserva=" + dataReserva
-                + ", dataLimite=" + dataPrevisaoTermino + ", usuario=" + usuario.getNome() + ", livro=" + livro.getNome() + "Ed " + livro.getEdicao() + "]";
+        return "Reserva [id=" + id + ", status=" + status + ", horaReserva=" + horaReserva
+                + ", dataReserva=" + dataReserva
+                + ", dataLimite=" + dataPrevisaoTermino
+                + ", usuario=" + (usuario != null ? usuario.getNome() : "N/A")
+                + ", itens=" + (itens != null ? itens.size() : 0) + "]";
     }
 
 

@@ -1,13 +1,10 @@
 package com.system.bibliotec.repository;
 
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.NoRepositoryBean;
 import org.springframework.data.repository.PagingAndSortingRepository;
-import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 
 import com.system.bibliotec.model.AbstractAuditingEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,16 +17,16 @@ public interface GenericRepository<T extends AbstractAuditingEntity, ID extends 
         extends PagingAndSortingRepository<T, ID> {
 
 
-    @Query(value = "select count(*) from #{#entityName} where status='ATIVA' and idLivro=?1 and created_by =?#{principal}", nativeQuery = true)
+    @Query("select count(e) from #{#entityName} e join e.itens i where e.status = 'ATIVA' and i.exemplar.livro.id =?1 and e.createdBy =?#{principal}")
     int isAtivaToUserContextAndlivro(Long idLivro);
 
-    @Query(value = "select count(*) from #{#entityName} where status='ATIVA' and idLivro=?1 and idUsuario =?2", nativeQuery = true)
+    @Query("select count(e) from #{#entityName} e join e.itens i where e.status = 'ATIVA' and i.exemplar.livro.id =?1 and e.usuario.id =?2")
     int isAtivaToUserContextAndlivro(Long idLivro, Long idUsuario);
 
-    @Query(value = "select count(*) from #{#entityName} where status=?1 and created_by =?#{principal}", nativeQuery = true)
+    @Query("select count(e) from #{#entityName} e where e.status =?1 and e.createdBy =?#{principal}")
     int quantidadeStatusDoUsuario(String status);
 
-    @Query(value = "select count(*) from #{#entityName} where status=?1 and idUsuario =?2", nativeQuery = true)
+    @Query("select count(e) from #{#entityName} e where e.status =?1 and e.usuario.id =?2")
     int quantidadeStatusDoUsuario(String status, long idUsuario);
 
     @Query("select e from #{#entityName} e where e.id =?1 and e.status = 'ATIVA' and e.usuario.email=?#{principal}")
@@ -38,10 +35,10 @@ public interface GenericRepository<T extends AbstractAuditingEntity, ID extends 
     @Query("select e from #{#entityName} e where e.id =?1 and e.status = 'ATIVA' and e.usuario.id=?2")
     Optional<T> findOneGenericObjectAtivoToUser(Long id, long idUsuario);
 
-    @Query("select e from #{#entityName} e where e.livro.id =?1 and e.status = 'ATIVA' and e.usuario.email=?#{principal}")
+    @Query("select distinct e from #{#entityName} e join e.itens i where i.exemplar.livro.id =?1 and e.status = 'ATIVA' and e.usuario.email=?#{principal}")
     Optional<T> findOneGenericObjectAtivoToUserAndLivro(Long idLivro);
 
-    @Query("select e from #{#entityName} e where e.livro.id =?1 and e.status = 'ATIVA' and e.usuario.id=?2")
+    @Query("select distinct e from #{#entityName} e join e.itens i where i.exemplar.livro.id =?1 and e.status = 'ATIVA' and e.usuario.id=?2")
     Optional<T> findOneGenericObjectAtivoToUserAndLivro(Long idLivro, long idUsuario);
 
     @Query("select e from #{#entityName} e where e.id =?1 and e.status = 'ATIVA' and e.usuario.email=?#{principal}")
@@ -94,4 +91,3 @@ public interface GenericRepository<T extends AbstractAuditingEntity, ID extends 
         delete(t.getId(), idUsuario);
     }
 }
-

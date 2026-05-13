@@ -52,28 +52,28 @@ public class ReservaSpecification {
         }
     }
 
-    public static Specification<Reservas> porLivroId(Long idLivro) {
-        if (idLivro == null) {
-            return null;
-        } else {
-            return (root, query, cb) -> {
-                Join<Object, Object> join = root.join(Reservas_.LIVRO);
-                return cb.equal(join.get(AbstractAuditingEntity_.ID), idLivro);
-            };
-        }
-    }
+//    public static Specification<Reservas> porLivroId(Long idLivro) {
+//        if (idLivro == null) {
+//            return null;
+//        } else {
+//            return (root, query, cb) -> {
+//                Join<Object, Object> join = root.join(Reservas_.LIVRO);
+//                return cb.equal(join.get(AbstractAuditingEntity_.ID), idLivro);
+//            };
+//        }
+//    }
 
-
-    public static Specification<Reservas> porNomeLivro(String nomeLivro) {
-        if (nomeLivro == null || nomeLivro.isEmpty()) {
-            return null;
-        } else {
-            return (root, query, cb) -> {
-                Join<Object, Object> join = root.join(Reservas_.LIVRO);
-                return cb.equal(join.get(Livro_.NOME), nomeLivro);
-            };
-        }
-    }
+//
+//    public static Specification<Reservas> porNomeLivro(String nomeLivro) {
+//        if (nomeLivro == null || nomeLivro.isEmpty()) {
+//            return null;
+//        } else {
+//            return (root, query, cb) -> {
+//                Join<Object, Object> join = root.join(Reservas_.LIVRO);
+//                return cb.equal(join.get(Livro_.NOME), nomeLivro);
+//            };
+//        }
+//    }
 
 
     public static Specification<Reservas> porUsuarioId(Long idCliente) {

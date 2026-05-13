@@ -73,27 +73,27 @@ public class LocacaoSpecification {
     }
 
 
-    public static Specification<Locacoes> porLivroId(Long idLivro) {
-        if (idLivro == null) {
-            return null;
-        } else {
-            return (root, query, cb) -> {
-                Join<Object, Object> join = root.join(Locacoes_.LIVRO);
-                return cb.equal(join.get(AbstractAuditingEntity_.ID), idLivro);
-            };
-        }
-    }
-
-    public static Specification<Locacoes> porNomeLivro(String nomeLivro) {
-        if (nomeLivro == null || nomeLivro.isEmpty()) {
-            return null;
-        } else {
-            return (root, query, cb) -> {
-                Join<Object, Object> join = root.join(Locacoes_.LIVRO);
-                return cb.equal(join.get(Livro_.NOME), nomeLivro);
-            };
-        }
-    }
+//    public static Specification<Locacoes> porLivroId(Long idLivro) {
+//        if (idLivro == null) {
+//            return null;
+//        } else {
+//            return (root, query, cb) -> {
+//                Join<Object, Object> join = root.join(Locacoes_.LIVRO);
+//                return cb.equal(join.get(AbstractAuditingEntity_.ID), idLivro);
+//            };
+//        }
+//    }
+//
+//    public static Specification<Locacoes> porNomeLivro(String nomeLivro) {
+//        if (nomeLivro == null || nomeLivro.isEmpty()) {
+//            return null;
+//        } else {
+//            return (root, query, cb) -> {
+//                Join<Object, Object> join = root.join(Locacoes_.LIVRO);
+//                return cb.equal(join.get(Livro_.NOME), nomeLivro);
+//            };
+//        }
+//    }
 
 
     public static Specification<Locacoes> porUsuarioId(Long idCliente) {

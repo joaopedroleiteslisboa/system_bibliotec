@@ -1,8 +1,11 @@
 package com.system.bibliotec.service.vm;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import com.system.bibliotec.model.ItemPedido;
+import com.system.bibliotec.model.Livro;
 import com.system.bibliotec.model.Reservas;
 
 import lombok.Getter;
@@ -32,6 +35,8 @@ public class ReservaVM {
 
     private String editora;
 
+    private String codigoTombamento;
+
     private List<String> autor;
 
 
@@ -43,11 +48,23 @@ public class ReservaVM {
         this.horaReserva = entidade.getHoraReserva().toString();
         this.dataReserva = entidade.getDataReserva().toString();
         this.dataLimite = entidade.getDataPrevisaoTermino().toString();
-        this.livro = entidade.getLivro().getNome();
-        this.ed = entidade.getLivro().getEdicao();
-        this.editora = entidade.getLivro().getEditora().getNome();
-        this.autor = entidade.getLivro().getAutores().stream().map(a -> a.getNome()).collect(Collectors.toList());
 
+        ItemPedido primeiroItem = (entidade.getItens() != null && !entidade.getItens().isEmpty())
+                ? entidade.getItens().get(0) : null;
+
+        if (primeiroItem != null) {
+            this.codigoTombamento = primeiroItem.getExemplar().getCodigoTombamento();
+            Livro livroAtual = primeiroItem.getExemplar().getLivro();
+            this.livro = livroAtual.getNome();
+            this.ed = livroAtual.getEdicao();
+            this.editora = livroAtual.getEditora() != null ? livroAtual.getEditora().getNome() : "";
+            this.autor = livroAtual.getAutores().stream().map(a -> a.getNome()).collect(Collectors.toList());
+        } else {
+            this.livro = "";
+            this.ed = "";
+            this.editora = "";
+            this.autor = Collections.emptyList();
+        }
     }
 
 }

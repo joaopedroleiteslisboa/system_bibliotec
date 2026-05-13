@@ -1,5 +1,8 @@
 package com.system.bibliotec.model.enums;
 
+import lombok.Getter;
+
+@Getter
 public enum Status {
 
     ATRASADA("Atrasada"), ATIVA("Ativa"), CANCELADA("Cancelada"),
@@ -12,10 +15,6 @@ public enum Status {
     Status(String status) {
 
         this.status = status;
-    }
-
-    public String getStatus() {
-        return status;
     }
 
     public void setStatus(String statusEmprestimo) {

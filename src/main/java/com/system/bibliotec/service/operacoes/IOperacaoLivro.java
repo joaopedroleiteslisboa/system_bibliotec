@@ -16,9 +16,5 @@ public interface IOperacaoLivro extends IAuditorTokenDeUsuarioDoContexto {
 
     public Livro findByIdLivro(Long id);
 
-    public void acrescentarEstoque(Long idLivro, int quantidade);
-
-    public void decrescentarEstoque(Long idLivro, int quantidade);
-
 
 }

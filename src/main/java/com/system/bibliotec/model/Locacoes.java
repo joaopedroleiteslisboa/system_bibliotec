@@ -11,11 +11,12 @@ import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 import javax.annotation.Generated;
 
 @Getter
 @Setter
-@ToString
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
@@ -84,9 +85,8 @@ public class Locacoes extends AbstractAuditingEntity {
     @JoinColumn(name = "idUsuario")
     private Usuario usuario;
 
-    @OneToOne
-    @JoinColumn(name = "idLivro")
-    private Livro livro;
+    @OneToMany(mappedBy = "locacao", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    private List<ItemPedido> itens = new ArrayList<>();
 
     @Column(name = "observacoesEntrega")
     @Size(max = 100)
@@ -110,9 +110,13 @@ public class Locacoes extends AbstractAuditingEntity {
         this.horaEncerramento = builder.horaEncerramento;
         this.dataEncerramento = builder.dataEncerramento;
         this.usuario = builder.usuario;
-        this.livro = builder.livro;
         this.observacoesEntrega = builder.observacoesEntrega;
         this.observacoesDevolucao = builder.observacoesDevolucao;
+    }
+
+    public void adicionarItem(ItemPedido item) {
+        item.setLocacao(this);
+        this.itens.add(item);
     }
 
     /**
@@ -141,7 +145,6 @@ public class Locacoes extends AbstractAuditingEntity {
         private LocalTime horaEncerramento;
         private LocalDate dataEncerramento;
         private Usuario usuario;
-        private Livro livro;
         private String observacoesEntrega;
         private String observacoesDevolucao;
 
@@ -203,11 +206,6 @@ public class Locacoes extends AbstractAuditingEntity {
             return this;
         }
 
-        public Builder withLivro(Livro livro) {
-            this.livro = livro;
-            return this;
-        }
-
         public Builder withObservacoesEntrega(String observacoesEntrega) {
             this.observacoesEntrega = observacoesEntrega;
             return this;
@@ -225,11 +223,14 @@ public class Locacoes extends AbstractAuditingEntity {
 
     @Override
     public String toString() {
-        return "Locacão [status=" + status + ", quantidadeDeRenovacao=" + quantidadeDeRenovacao + ", horaLocacao="
-                + horaLocacao + ", dataLocacao=" + dataLocacao + ", dataPrevisaoTerminoLocacao="
-                + dataPrevisaoTermino + ", horaCancelamento=" + horaCancelamento + ", dataCancelamento="
-                + dataCancelamento + ", horaEncerramento=" + horaEncerramento + ", dataEncerramento=" + dataEncerramento
-                + ", usuario=" + usuario.getNome() + ", livro=" + livro.getNome() + " Ed" + livro.getEdicao() + ", observacoesEntrega=" + observacoesEntrega
+        return "Locacão [id=" + id + ", status=" + status + ", quantidadeDeRenovacao=" + quantidadeDeRenovacao
+                + ", horaLocacao=" + horaLocacao + ", dataLocacao=" + dataLocacao
+                + ", dataPrevisaoTermino=" + dataPrevisaoTermino
+                + ", horaCancelamento=" + horaCancelamento + ", dataCancelamento=" + dataCancelamento
+                + ", horaEncerramento=" + horaEncerramento + ", dataEncerramento=" + dataEncerramento
+                + ", usuario=" + (usuario != null ? usuario.getNome() : "N/A")
+                + ", itens=" + (itens != null ? itens.size() : 0)
+                + ", observacoesEntrega=" + observacoesEntrega
                 + ", observacoesDevolucao=" + observacoesDevolucao + "]";
     }
 

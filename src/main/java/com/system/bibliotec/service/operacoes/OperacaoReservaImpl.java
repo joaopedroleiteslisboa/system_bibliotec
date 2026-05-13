@@ -7,10 +7,8 @@ import com.system.bibliotec.service.mapper.MapeadorReserva;
 import com.system.bibliotec.service.validation.ITriagemReservaELocacao;
 import com.system.bibliotec.service.vm.ReservaCanceladaVM;
 import com.system.bibliotec.service.vm.ReservaVM;
-import lombok.RequiredArgsConstructor;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,19 +16,20 @@ import org.springframework.transaction.annotation.Transactional;
 import com.system.bibliotec.config.ConstantsUtils;
 import com.system.bibliotec.exception.OperacaoCanceladaException;
 import com.system.bibliotec.exception.ReservaInexistenteException;
+import com.system.bibliotec.model.ExemplarLivro;
+import com.system.bibliotec.model.ItemPedido;
 import com.system.bibliotec.model.Livro;
 import com.system.bibliotec.model.Reservas;
 import com.system.bibliotec.model.Solicitacoes;
 import com.system.bibliotec.model.Usuario;
 import com.system.bibliotec.model.enums.Status;
 import com.system.bibliotec.model.enums.TipoSolicitacao;
-import com.system.bibliotec.repository.LivroRepository;
 import com.system.bibliotec.repository.ReservaRepository;
 
 import com.system.bibliotec.repository.TipoUsuarioVORepository;
-import com.system.bibliotec.repository.UsuarioRepository;
 import com.system.bibliotec.security.AuthoritiesConstantsUltis;
 import com.system.bibliotec.security.SecurityUtils;
+import com.system.bibliotec.service.ExemplarLivroService;
 import com.system.bibliotec.service.LivroService;
 import com.system.bibliotec.service.SolicitacaoService;
 import com.system.bibliotec.service.UserService;
@@ -67,11 +66,13 @@ public class OperacaoReservaImpl implements IOperacaoReserva {
 
     private final ITriagemReservaELocacao<Reservas, Livro, Long, Usuario> triagemInicialReserva;
 
+    private final ExemplarLivroService exemplarLivroService;
+
     @Autowired
     public OperacaoReservaImpl(ReservaRepository repository, LivroService livroService, IValidaLivro validadorLivro,
                                IValidaPessoa validadorCliente, UserService userService, TipoUsuarioVORepository tipoUsuarioVORepository,
                                MapeadorReserva mapper, ITriagemReservaELocacao<Reservas, Livro, Long, Usuario> triagemInicialReserva,
-                               SolicitacaoService solicitacaoService) {
+                               SolicitacaoService solicitacaoService, ExemplarLivroService exemplarLivroService) {
 
         this.repository = repository;
         this.livroService = livroService;
@@ -82,6 +83,7 @@ public class OperacaoReservaImpl implements IOperacaoReserva {
         this.mapper = mapper;
         this.triagemInicialReserva = triagemInicialReserva;
         this.solicitacaoService = solicitacaoService;
+        this.exemplarLivroService = exemplarLivroService;
     }
 
     @Transactional
@@ -90,7 +92,7 @@ public class OperacaoReservaImpl implements IOperacaoReserva {
 
         log.info("Iniciando Processo de reserva de livro: Usuario");
 
-        Solicitacoes s = new Solicitacoes(); // historico de propostas
+        Solicitacoes s = new Solicitacoes();
 
         s.setTipo(TipoSolicitacao.RESERVA);
         s.setIdExemplar(dto.getIdLivro());
@@ -101,7 +103,7 @@ public class OperacaoReservaImpl implements IOperacaoReserva {
 
         Reservas r = new Reservas();
 
-        Usuario cliente = null;
+        Usuario cliente;
 
         if (SecurityUtils.isCurrentUserInRole(AuthoritiesConstantsUltis.ROLE_ADMIN)
                 || SecurityUtils.isCurrentUserInRole(AuthoritiesConstantsUltis.ROLE_USER_SYSTEM)) {
@@ -109,7 +111,7 @@ public class OperacaoReservaImpl implements IOperacaoReserva {
             cliente = userService.findByIdCliente(dto.getIdClienteCheckin());
             s.setUsuario(cliente);
 
-        } else {  // user anonymous online...
+        } else {
 
             cliente = userService.findOneByUsuarioContexto();
             s.setUsuario(cliente);
@@ -153,27 +155,19 @@ public class OperacaoReservaImpl implements IOperacaoReserva {
         s.setRejeitado(false);
         s.setStatus(Status.HOMOLOGADA);
 
-        solicitacaoService.gravarHistorico(s); //presistindo historico...
-
-
-        r.setLivro(l);
-
+        solicitacaoService.gravarHistorico(s);
 
         r.setHoraReserva(HoraDiasDataLocalService.horaLocal());
-
         r.setDataReserva(HoraDiasDataLocalService.dataLocal());
-
         r.setDataPrevisaoTermino(HoraDiasDataLocalService.dataReservaLimite());
-
         r.setStatus(ConstantsUtils.DEFAULT_VALUE_STATUSRESERVA_ATIVA);
-
         r.setDataRetiradaLivro(dto.getDataRetiradaExemplar());
         r.setHoraRetiradaLivro(dto.getHoraRetiradaExemplar());
 
-        livroService.decrescentarEstoque(dto.getIdLivro(), 1);
+        ExemplarLivro exemplar = exemplarLivroService.reservarPrimeiroDisponivel(dto.getIdLivro());
+        r.adicionarItem(ItemPedido.snapshotDeReserva(exemplar, r));
 
         log.info("Livro Reservado:" + dto.getIdLivro());
-
 
         return mapper.reservaParaReservaVM(repository.saveAndFlush(r));
     }
@@ -186,14 +180,22 @@ public class OperacaoReservaImpl implements IOperacaoReserva {
 
         r.setStatus(ConstantsUtils.DEFAULT_VALUE_STATUSRESERVA_CANCELADA);
 
-        livroService.acrescentarEstoque(r.getLivro().getId(),
-                ConstantsUtils.DEFAULT_VALUE_ACRESCENTAR_QUANTIDADE_LIVRO);
+        liberarExemplaresDaReserva(r);
 
         repository.save(r);
         repository.flush();
 
         return mapper.reservaParaReservaCanceladaVM(r);
 
+    }
+
+    private void liberarExemplaresDaReserva(Reservas reserva) {
+        if (reserva.getItens() == null) {
+            return;
+        }
+        for (ItemPedido item : reserva.getItens()) {
+            exemplarLivroService.marcarComoDisponivel(item.getExemplar());
+        }
     }
 
     @Override
@@ -220,13 +222,7 @@ public class OperacaoReservaImpl implements IOperacaoReserva {
     }
 
     public boolean existsByIdReserva(Long idReserva) {
-
-        if (!repository.existsById(idReserva)) {
-
-            return false;
-        }
-        return true;
-
+        return repository.existsById(idReserva);
     }
 
 }

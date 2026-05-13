@@ -89,7 +89,7 @@ public class ReservaService {
 
                 .and(ReservaSpecification.porStatus(filter.getStatus()))
 
-                .and(ReservaSpecification.porLivroId(filter.getIdExemplar()))
+              //  .and(ReservaSpecification.porLivroId(filter.getIdExemplar()))
 
                 .and(ReservaSpecification.porUsuarioId(filter.getIdUsuario()));
         // fim query

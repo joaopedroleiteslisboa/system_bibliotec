@@ -1,5 +1,6 @@
 package com.system.bibliotec.service.vm;
 
+import com.system.bibliotec.model.ItemPedido;
 import com.system.bibliotec.model.Reservas;
 import com.system.bibliotec.service.ultis.HoraDiasDataLocalService;
 import lombok.Getter;
@@ -22,16 +23,16 @@ public class ReservaCanceladaVM {
     private String titular;
 
     public ReservaCanceladaVM(Reservas entidade) {
-        {
+        this.codigo = entidade.getId();
+        this.statusReserva = entidade.getStatus().toString();
+        this.horaCancelamento = HoraDiasDataLocalService.horaLocal().toString();
+        this.dataCancelamento = HoraDiasDataLocalService.dataLocal().toString();
+        this.titular = entidade.getUsuario().getNome();
 
-            this.codigo = entidade.getId();
-            this.statusReserva = entidade.getStatus().toString();
-            this.horaCancelamento = HoraDiasDataLocalService.horaLocal().toString();
-            this.dataCancelamento = HoraDiasDataLocalService.dataLocal().toString();
-            this.livro = entidade.getLivro().getNome();
-            this.titular = entidade.getUsuario().getNome();
-
-        }
-
+        ItemPedido primeiroItem = (entidade.getItens() != null && !entidade.getItens().isEmpty())
+                ? entidade.getItens().get(0) : null;
+        this.livro = (primeiroItem != null)
+                ? primeiroItem.getExemplar().getLivro().getNome()
+                : "";
     }
 }

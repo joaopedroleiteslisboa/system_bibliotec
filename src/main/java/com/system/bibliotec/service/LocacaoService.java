@@ -132,7 +132,7 @@ public class LocacaoService {
 
                 .and(LocacaoSpecification.porStatus(filter.getStatusLocacao()))
 
-                .and(LocacaoSpecification.porLivroId(filter.getIdExemplar()))
+                //.and(LocacaoSpecification.porLivroId(filter.getIdExemplar()))
 
                 .and(LocacaoSpecification.porUsuarioId(filter.getIdUsuario())
                 );

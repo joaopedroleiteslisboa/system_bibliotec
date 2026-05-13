@@ -1,25 +1,21 @@
 package com.system.bibliotec.service.operacoes;
 
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
-import lombok.RequiredArgsConstructor;
-
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.mysql.cj.exceptions.OperationCancelledException;
 import com.system.bibliotec.config.ConstantsUtils;
-import com.system.bibliotec.exception.CancelamentoLocacaoException;
 import com.system.bibliotec.exception.CancelamentoOperacaoLocacaoInvalida;
 import com.system.bibliotec.exception.EncerramentoOperacaoLocacaoException;
 import com.system.bibliotec.exception.LocacaoInvalidaOuInexistenteException;
 import com.system.bibliotec.exception.LocacaoUpdateException;
 import com.system.bibliotec.exception.OperacaoCanceladaException;
 import com.system.bibliotec.exception.QuantidadeRenovacaoLocacaoLimiteException;
+import com.system.bibliotec.model.ExemplarLivro;
+import com.system.bibliotec.model.ItemPedido;
 import com.system.bibliotec.model.Livro;
 import com.system.bibliotec.model.Locacoes;
 import com.system.bibliotec.model.Reservas;
@@ -30,8 +26,8 @@ import com.system.bibliotec.model.enums.TipoSolicitacao;
 import com.system.bibliotec.repository.LivroRepository;
 import com.system.bibliotec.repository.LocacaoRepository;
 import com.system.bibliotec.repository.ReservaRepository;
-import com.system.bibliotec.repository.SolicitacaoRepository;
 import com.system.bibliotec.repository.UsuarioRepository;
+import com.system.bibliotec.service.ExemplarLivroService;
 import com.system.bibliotec.service.LivroService;
 import com.system.bibliotec.service.SolicitacaoService;
 import com.system.bibliotec.service.UserService;
@@ -79,12 +75,15 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
 
     private final SolicitacaoService solicitacaoService;
 
+    private final ExemplarLivroService exemplarLivroService;
+
     @Autowired
     public OperacaoLocacaoImpl(IvalidaUsuarioTriagemInicial validaUsuarioPessoa,
                                ITriagemReservaELocacao<Locacoes, Livro, Long, Usuario> triagemInicialLocacao, LivroService livroService,
                                LivroRepository livroRepository, IValidaLivro validadorLivro, LocacaoRepository locacaoRepository,
                                UserService userService, UsuarioRepository userRepository, IValidaPessoa validadorCliente,
-                               MapeadorLocacao mapper, ReservaRepository reservaRepository, SolicitacaoService solicitacaoService) {
+                               MapeadorLocacao mapper, ReservaRepository reservaRepository, SolicitacaoService solicitacaoService,
+                               ExemplarLivroService exemplarLivroService) {
 
         this.validaUsuarioPessoa = validaUsuarioPessoa;
         this.triagemInicialLocacao = triagemInicialLocacao;
@@ -98,13 +97,12 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
         this.mapper = mapper;
         this.reservaRepository = reservaRepository;
         this.solicitacaoService = solicitacaoService;
+        this.exemplarLivroService = exemplarLivroService;
     }
 
     @Transactional
     @Override
     public LocacaoVM despacharPedidoLocacao(DespachoSolicitacaoLocacaoDTO dto) {
-
-        //Usuario funcionario = userService.findOneByUsuarioContexto();  //funcionario do atendimento para locação
 
         Usuario cliente = userService.findByIdCliente(dto.getIdClienteSolicitante());
 
@@ -117,28 +115,23 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
 
         try {
             validadorCliente.validacaoFisicaEJuridica(cliente);
-        } catch (Exception ex) { // ex é validações de negocios
-            // Encerrando processo de locação por conter inconsistência no cadastro do
-            // Cliente
+        } catch (Exception ex) {
             solicitacaoService.updateStatusAndDescricao(Status.RECUSADA, dto.getIdSolicitacao(), ex.getMessage(), true);
-
             throw new OperacaoCanceladaException("Triagem de Documentação. " + ex.getMessage());
         }
 
         try {
             validadorLivro.validaLivro(l);
-        } catch (Exception ex) { // ex é validações de negocios
-
+        } catch (Exception ex) {
             solicitacaoService.updateStatusAndDescricao(Status.RECUSADA, dto.getIdSolicitacao(), ex.getMessage(), true);
             throw new OperacaoCanceladaException(ex.getMessage());
         }
 
-        Locacoes lo = new Locacoes().builder().withHoraLocacao(HoraDiasDataLocalService.horaLocal())
+        Locacoes lo = Locacoes.builder().withHoraLocacao(HoraDiasDataLocalService.horaLocal())
                 .withDataLocacao(HoraDiasDataLocalService.dataLocal())
                 .withDataPrevisaoTerminoLocacao(HoraDiasDataLocalService.dataLocacaoDevolucao())
                 .withStatus(ConstantsUtils.DEFAULT_VALUE_STATUSLOCACAO_ATIVA)
                 .withQuantidadeDeRenovacao(ConstantsUtils.DEFAULT_VALUE_QUANTIDADE_LOCACAO_INICIAL).withUsuario(cliente)
-                .withLivro(l)
                 .withObservacoesEntrega(
                         (dto.getObservacoesEntregaLivro() != null && !dto.getObservacoesEntregaLivro().isEmpty())
                                 ? dto.getObservacoesEntregaLivro()
@@ -147,17 +140,15 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
 
         try {
             triagemInicialLocacao.triagemReservaELocacao(lo, l, l.getId(), cliente);
-        } catch (Exception ex) { // ex é validações de negocios
+        } catch (Exception ex) {
             solicitacaoService.updateStatusAndDescricao(Status.RECUSADA, dto.getIdSolicitacao(), ex.getMessage(), true);
             throw new OperacaoCanceladaException(ex.getMessage());
         }
 
-        if (!isReservado(dto.getIdLivro(), dto.getIdClienteSolicitante())) {
-            livroService.decrescentarEstoque(dto.getIdLivro(), 1);
-        }
+        ExemplarLivro exemplar = obterExemplarParaLocacao(l.getId(), cliente.getId());
+        lo.adicionarItem(ItemPedido.snapshotDeLocacao(exemplar, lo));
 
-        solicitacaoService.updateStatus(Status.HOMOLOGADA, dto.getIdSolicitacao()); // Atualizando que a solicitação foi
-        // deferida
+        solicitacaoService.updateStatus(Status.HOMOLOGADA, dto.getIdSolicitacao());
 
         locacaoRepository.save(lo);
         locacaoRepository.flush();
@@ -170,13 +161,12 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
 
     @Override
     public LocacaoVM atenderLocacao(AtendimentoLocacaoDTO dto) {
-        //Usuario funcionario = userService.findOneByUsuarioContexto(); //funcionario do atendimento para locação
 
         Usuario cliente = userService.findByIdCliente(dto.getIdClienteSolicitante());
 
         Livro l = livroService.findByIdLivro(dto.getIdLivro());
 
-        Solicitacoes s = new Solicitacoes(); // historico de propostas
+        Solicitacoes s = new Solicitacoes();
 
         s.setTipo(TipoSolicitacao.LOCACAO);
         s.setIdExemplar(dto.getIdLivro());
@@ -187,29 +177,24 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
 
         try {
             validadorCliente.validacaoFisicaEJuridica(cliente);
-        } catch (Exception ex) { // ex é validações de negocios
-            // Encerrando processo de locação por conter inconsistência no cadastro do
-            // Cliente
+        } catch (Exception ex) {
             solicitacaoService.updateStatusAndDescricao(s, Status.RECUSADA, "Triagem Documentação. " + ex.getMessage(),
                     true);
-
             throw new OperacaoCanceladaException("Triagem de Documentação. " + ex.getMessage());
         }
 
         try {
             validadorLivro.validaLivro(l);
-        } catch (Exception ex) { // ex é validações de negocios
-
+        } catch (Exception ex) {
             solicitacaoService.updateStatusAndDescricao(s, Status.RECUSADA, ex.getMessage(), true);
             throw new OperacaoCanceladaException(ex.getMessage());
         }
 
-        Locacoes lo = new Locacoes().builder().withHoraLocacao(HoraDiasDataLocalService.horaLocal())
+        Locacoes lo = Locacoes.builder().withHoraLocacao(HoraDiasDataLocalService.horaLocal())
                 .withDataLocacao(HoraDiasDataLocalService.dataLocal())
                 .withDataPrevisaoTerminoLocacao(HoraDiasDataLocalService.dataLocacaoDevolucao())
                 .withStatus(ConstantsUtils.DEFAULT_VALUE_STATUSLOCACAO_ATIVA)
                 .withQuantidadeDeRenovacao(ConstantsUtils.DEFAULT_VALUE_QUANTIDADE_LOCACAO_INICIAL).withUsuario(cliente)
-                .withLivro(l)
                 .withObservacoesEntrega(
                         (dto.getObservacoesEntregaLivro() != null && !dto.getObservacoesEntregaLivro().isEmpty())
                                 ? dto.getObservacoesEntregaLivro()
@@ -218,25 +203,20 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
 
         try {
             triagemInicialLocacao.triagemReservaELocacao(lo, l, l.getId(), cliente);
-        } catch (Exception ex) { // ex é validações de negocios
-
+        } catch (Exception ex) {
             solicitacaoService.updateStatusAndDescricao(s, Status.RECUSADA, ex.getMessage(), true);
-
             throw new OperacaoCanceladaException(ex.getMessage());
         }
 
-        if (!isReservado(dto.getIdLivro(), dto.getIdClienteSolicitante())) {
-            livroService.decrescentarEstoque(dto.getIdLivro(), 1);
-        }
+        ExemplarLivro exemplar = obterExemplarParaLocacao(l.getId(), cliente.getId());
+        lo.adicionarItem(ItemPedido.snapshotDeLocacao(exemplar, lo));
 
         s.setRejeitado(false);
-
-        s.setStatus(Status.HOMOLOGADA); // setando que a solicitação foi deferida
+        s.setStatus(Status.HOMOLOGADA);
 
         solicitacaoService.gravarHistorico(s);
 
-        locacaoRepository.save(lo); // salvando locação do Cliente
-
+        locacaoRepository.save(lo);
         locacaoRepository.flush();
 
         log.info("Operação realizada com sucesso: ");
@@ -257,15 +237,11 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
                                 "Não é possivel cancelar uma locação com o Prazo de Vencimento Ultrapassado. Acesse a pagina de Encerramento para efetivar a finalização do Contrato");
                     } else {
                         l.setStatus(ConstantsUtils.DEFAULT_VALUE_STATUSLOCACAO_CANCELADA);
-
                         l.setHoraCancelamento(HoraDiasDataLocalService.horaLocal());
                         l.setDataCancelamento(HoraDiasDataLocalService.dataLocal());
-
-                        livroService.acrescentarEstoque(l.getLivro().getId(),
-                                ConstantsUtils.DEFAULT_VALUE_ACRESCENTAR_QUANTIDADE_LIVRO);
+                        liberarExemplaresDaOperacao(l);
                     }
 
-                    // saveAndFlush para user, livro e locacao...
                     return mapper.locacaoParaLocacaoCanceladaVM(locacaoRepository.saveAndFlush(l));
 
                 }).orElseThrow(() -> new CancelamentoOperacaoLocacaoInvalida(
@@ -287,7 +263,7 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
 
                         Optional.of(l.getUsuario()).map((Function<? super Usuario, ? extends Usuario>)
 
-                                u -> { // user - cliente da locacão
+                                u -> {
 
                                     if (!u.isFuncionario()) {
                                         u.setStatusPessoa(ConstantsUtils.DEFAULT_VALUE_STATUS_USUARIO_INADIMPLENTE);
@@ -307,49 +283,60 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
                     l.setHoraEncerramento(HoraDiasDataLocalService.horaLocal());
                     l.setDataEncerramento(HoraDiasDataLocalService.dataLocal());
 
-                    livroService.acrescentarEstoque(l.getLivro().getId(), 1);
+                    liberarExemplaresDaOperacao(l);
 
-                    // saveAndFlush para user, livro e locacao...
                     return mapper.locacaoParaLocacaoDevolucaoVM(locacaoRepository.saveAndFlush(l));
 
                 }).orElseThrow(() -> new EncerramentoOperacaoLocacaoException("Não foi possivel Encerrar  a Locação "));
 
     }
 
+    /**
+     * Se houver reserva ativa do mesmo livro para o cliente, finaliza a reserva e devolve o exemplar que ela
+     * tinha bloqueado, transicionando para LOCADO. Caso contrário, pega o primeiro exemplar DISPONIVEL e
+     * marca como LOCADO.
+     */
     @Transactional
-    private boolean isReservado(Long idLivro, long idCliente) {
-        boolean isReservado = false;
+    private ExemplarLivro obterExemplarParaLocacao(Long idLivro, long idCliente) {
+        Optional<Reservas> reservaAtiva = reservaRepository.findOneGenericObjectAtivoToUserAndLivro(idLivro, idCliente);
 
-        if (reservaRepository.isAtivaToUserContextAndlivro(idLivro, idCliente) >= 1) {
+        if (reservaAtiva.isPresent()) {
+            Reservas r = reservaAtiva.get();
+            ExemplarLivro exemplarReservado = r.getItens().isEmpty()
+                    ? null
+                    : r.getItens().get(0).getExemplar();
 
-            isReservado = true;
+            r.setStatus(ConstantsUtils.DEFAULT_VALUE_STATUSRESERVA_FINALIZADA);
+            reservaRepository.saveAndFlush(r);
+            log.debug(r + " Finalizando para Iniciar Processo de locação");
 
-            reservaRepository.findOneGenericObjectAtivoToUserAndLivro(idLivro, idCliente)
-                    .map((Function<? super Reservas, ? extends Reservas>) r -> {
-
-                        // Finalizando Reserva para Iniciar Processo de Locação do Exemplar
-
-                        r.setStatus(ConstantsUtils.DEFAULT_VALUE_STATUSRESERVA_FINALIZADA);
-
-                        log.debug(r.toString() + " Finalizando para Iniciar Processo de locação");
-
-                        return reservaRepository.saveAndFlush(r); // flush
-                    }).orElse(null);
-
-        } else {
-            isReservado = false;
+            if (exemplarReservado != null) {
+                return exemplarLivroService.transicionarParaLocado(exemplarReservado);
+            }
         }
 
-        return isReservado;
+        return exemplarLivroService.locarPrimeiroDisponivel(idLivro);
+    }
+
+    private void liberarExemplaresDaOperacao(Locacoes locacao) {
+        if (locacao.getItens() == null) {
+            return;
+        }
+        for (ItemPedido item : locacao.getItens()) {
+            exemplarLivroService.marcarComoDisponivel(item.getExemplar());
+        }
     }
 
     @Transactional
     @Override
     public void renovarLocacao(Long id) {
 
-        Locacoes locacaoSalva = findByIdLocacaoAtivaParaUsuarioContexto(id); // anonymous user online (web)
+        Locacoes locacaoSalva = findByIdLocacaoAtivaParaUsuarioContexto(id);
 
-        log.info("Iniciando Processo de Renovação da Locação do livro:" + locacaoSalva.getLivro().getNome());
+        String nomeLivro = locacaoSalva.getItens().isEmpty()
+                ? ConstantsUtils.N_A
+                : locacaoSalva.getItens().get(0).getLivroSnapshotNome();
+        log.info("Iniciando Processo de Renovação da Locação do livro:" + nomeLivro);
 
         validaDataLimiteLocacao(locacaoSalva);
 
@@ -357,8 +344,7 @@ public class OperacaoLocacaoImpl implements IOperacaoLocacao {
 
         int quantidadeRenovada = locacaoSalva.getQuantidadeDeRenovacao();
 
-        if (quantidadeRenovada >= ConstantsUtils.DEFAULT_VALUE_QUANTIDADE_RENOVACAO_MAXIMA_LOCACAO) { // maximo
-            // renovação 3
+        if (quantidadeRenovada >= ConstantsUtils.DEFAULT_VALUE_QUANTIDADE_RENOVACAO_MAXIMA_LOCACAO) {
             throw new QuantidadeRenovacaoLocacaoLimiteException(
                     "Quantidade de Renovação maxima atingida. Operação não realizada");
         }

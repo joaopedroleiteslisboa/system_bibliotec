@@ -12,10 +12,7 @@ CREATE TABLE IF NOT EXISTS reservas(
         dataRetiradaLivro DATE NOT NULL,
         dataPrevisaoTermino DATE NOT NULL,
         idUsuario BIGINT NOT NULL,
-        idLivro BIGINT NOT NULL,
-        
-        
-        FOREIGN KEY (idUsuario) REFERENCES users(id),
-        FOREIGN KEY (idLivro) REFERENCES livros(id)
+
+        FOREIGN KEY (idUsuario) REFERENCES users(id)
 
 )ENGINE=InnoDB DEFAULT CHARSET=utf8 auto_increment=1000;
